@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>関数・図形アプリver0719</title>
+
+    <!-- GeoGebra公式モジュールの読み込み -->
+    <script src="https://www.geogebra.org/apps/deployggb.js"></script>
+
+    <style>
+        /* ==========================================================
+           デザイントークン
+           ========================================================== */
+        :root {
+            --bg-color: #f2f2f7;
+            --card-bg: #ffffff;
+            --primary-color: #007aff;
+            --primary-color-dark: #0056c7;
+            --text-main: #1c1c1e;
+            --text-sub: #8e8e93;
+            --segment-bg: #e5e5ea;
+            --border-soft: #e5e5ea;
+
+            --ai-color: #6c5ce7;
+            --ai-color-light: #f1eefd;
+
+            --danger-color: #ff3b30;
+            --danger-light: #ffe5e3;
+            --success-color: #34c759;
+            --success-light: #e4f8ea;
+            --warning-color: #ff9500;
+            --warning-light: #fff2e0;
+
+            --incdec-accent: #ff9500;
+            --shapes-accent: #34c759;
+            --func-accent: #007aff;
+
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --radius-sm: 9px;
+
+            --shadow-card: 0 4px 16px rgba(0,0,0,0.06);
+            --shadow-card-hover: 0 8px 22px rgba(0,0,0,0.10);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.001ms !important;
+                transition-duration: 0.001ms !important;
+            }
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--primary-color);
+            outline-offset: 2px;
+        }
+
+        header {
+            background-color: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            width: 100%;
+            padding: 12px 16px 14px 16px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        header .app-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+        }
+
+        header .app-subtitle {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-sub);
+            margin-top: 3px;
+        }
+
+        main {
+            width: 98%;
+            margin: 12px auto 28px auto;
+            display: flex;
+            flex-direction: row;
+            gap: 16px;
+            align-items: flex-start;
+        }
+
+        .left-panel-ggb {
+            flex: 8;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            gap: 8px;
+        }
+
+        .right-panel-controls {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            min-width: 290px;
+            max-width: 380px;
+        }
+
+        /* ==========================================================
+           上部タブ（大モード切り替え）
+           ========================================================== */
+        .tab-bar {
+            display: flex;
+            gap: 6px;
+            background-color: var(--card-bg);
+            border-radius: var(--radius-md);
+            padding: 6px;
+            box-shadow: var(--shadow-card);
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .tab-bar::-webkit-scrollbar { display: none; }
+
+        .tab-btn {
+            flex: 1;
+            min-width: 92px;
+            border: none;
+            background: none;
+            padding: 9px 4px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            transition: background-color 0.2s ease, transform 0.15s ease;
+            color: var(--text-sub);
+        }
+        .tab-btn:active { transform: scale(0.96); }
+        .tab-btn .tab-icon { font-size: 18px; line-height: 1; }
+        .tab-btn .tab-label { font-size: 11.5px; font-weight: 700; }
+
+        .tab-btn[data-tab="function"].active { background-color: rgba(0,122,255,0.12); color: var(--func-accent); }
+        .tab-btn[data-tab="incdec"].active { background-color: rgba(255,149,0,0.14); color: var(--incdec-accent); }
+        .tab-btn[data-tab="shapes"].active { background-color: rgba(52,199,89,0.14); color: var(--shapes-accent); }
+
+        /* ==========================================================
+           カード共通
+           ========================================================== */
+        .ggb-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
+            padding: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            width: 100%;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .ggb-loading {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+            background: var(--card-bg);
+            z-index: 5;
+            border-radius: var(--radius-lg);
+            color: var(--text-sub);
+            font-size: 13px;
+            font-weight: 600;
+            transition: opacity 0.3s ease;
+        }
+        .ggb-loading.hidden { opacity: 0; pointer-events: none; }
+
+        .spinner {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 3px solid var(--segment-bg);
+            border-top-color: var(--primary-color);
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .canvas-hint {
+            font-size: 12.5px;
+            color: var(--text-sub);
+            text-align: center;
+            padding: 2px 10px;
+            font-weight: 500;
+        }
+
+        .control-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
+            padding: 18px;
+        }
+
+        .panel-desc {
+            font-size: 12.5px;
+            color: var(--text-sub);
+            line-height: 1.5;
+            margin: -2px 0 14px 0;
+            font-weight: 500;
+        }
+
+        .tab-panel { display: none; }
+        .tab-panel.visible { display: flex; flex-direction: column; gap: 14px; animation: fadeIn 0.25s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ==========================================================
+           関数モード：サブ切り替え・スライダー
+           ========================================================== */
+        .segment-control {
+            display: flex;
+            background-color: var(--segment-bg);
+            border-radius: 9px;
+            padding: 2px;
+        }
+
+        .segment-btn {
+            flex: 1;
+            border: none;
+            background: none;
+            padding: 10px 0;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text-main);
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .segment-btn.active {
+            background-color: #ffffff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+            color: var(--func-accent);
+        }
+
+        .formula-display {
+            font-size: 22px;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 4px;
+            color: var(--func-accent);
+            letter-spacing: 0.5px;
+        }
+
+        .slider-container {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .slider-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .slider-label {
+            font-size: 13.5px;
+            font-weight: 600;
+            width: 96px;
+            flex-shrink: 0;
+        }
+
+        input[type=range] {
+            flex: 1;
+            accent-color: var(--primary-color);
+            height: 6px;
+            cursor: pointer;
+        }
+
+        .slider-value {
+            width: 44px;
+            text-align: right;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-sub);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ==========================================================
+           増減さがしモード
+           ========================================================== */
+        .incdec-preset-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .incdec-preset-btn {
+            border: 1.5px solid var(--border-soft);
+            background: #fff;
+            padding: 9px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 12.5px;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            color: var(--text-main);
+            transition: all 0.15s ease;
+        }
+        .incdec-preset-btn.active {
+            border-color: var(--incdec-accent);
+            background-color: var(--warning-light);
+            color: #b35c00;
+        }
+
+        .trend-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .trend-card {
+            border-radius: var(--radius-sm);
+            background-color: #f8f8fa;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .trend-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .trend-card-title { font-size: 12.5px; font-weight: 700; color: var(--text-sub); }
+        .trend-badge {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 20px;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        .trend-badge.up { background-color: var(--danger-light); color: var(--danger-color); }
+        .trend-badge.down { background-color: #e5f1ff; color: var(--primary-color); }
+        .trend-badge.flat { background-color: var(--segment-bg); color: var(--text-sub); }
+
+        .trend-card-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+        .slope-val { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .slope-val::before { content: "変化の割合 "; font-size: 11px; font-weight: 600; color: var(--text-sub); }
+        .range-val { font-size: 11.5px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
+
+        /* ==========================================================
+           図形と面積モード
+           ========================================================== */
+        .shape-type-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+        .shape-type-btn {
+            border: 1.5px solid var(--border-soft);
+            background: #fff;
+            border-radius: var(--radius-sm);
+            padding: 8px 2px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .shape-type-btn .shape-icon { font-size: 19px; }
+        .shape-type-btn .shape-label { font-size: 10.5px; font-weight: 700; color: var(--text-sub); }
+        .shape-type-btn.active {
+            border-color: var(--shapes-accent);
+            background-color: var(--success-light);
+        }
+        .shape-type-btn.active .shape-label { color: #1c7a3a; }
+
+        .color-swatch-row {
+            display: flex;
+            gap: 8px;
+            justify-content: space-between;
+        }
+        .color-swatch {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            cursor: pointer;
+            padding: 0;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+        .color-swatch.active {
+            border-color: var(--text-main);
+            transform: scale(1.12);
+        }
+
+        .shape-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 260px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+        .shape-row {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            background-color: #f8f8fa;
+            border-radius: var(--radius-sm);
+            padding: 7px 8px;
+        }
+        .shape-swatch {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+        .shape-type {
+            font-size: 11.5px;
+            font-weight: 700;
+            width: 44px;
+            flex-shrink: 0;
+        }
+        .shape-bar-track {
+            flex: 1;
+            height: 9px;
+            background-color: var(--segment-bg);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .shape-bar-fill {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.35s ease;
+        }
+        .shape-area-val {
+            font-size: 12px;
+            font-weight: 700;
+            width: 48px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            flex-shrink: 0;
+        }
+        .shape-del-btn {
+            border: none;
+            background: none;
+            color: var(--text-sub);
+            font-size: 13px;
+            cursor: pointer;
+            padding: 2px 4px;
+            flex-shrink: 0;
+        }
+        .shape-del-btn:hover { color: var(--danger-color); }
+
+        .empty-hint {
+            font-size: 12.5px;
+            color: var(--text-sub);
+            text-align: center;
+            padding: 18px 8px;
+            line-height: 1.6;
+        }
+
+        /* ==========================================================
+           ボタン共通
+           ========================================================== */
+        .btn {
+            border: none;
+            padding: 10px 14px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .btn:active { opacity: 0.7; transform: scale(0.98); }
+
+        .btn-solid-func { background-color: var(--func-accent); color: #fff; }
+        .btn-solid-incdec { background-color: var(--incdec-accent); color: #fff; }
+        .btn-solid-shapes { background-color: var(--shapes-accent); color: #fff; }
+
+        .btn-ghost {
+            background-color: #f2f2f7;
+            color: var(--text-main);
+            font-size: 13px;
+        }
+
+        .btn-ai {
+            background-color: var(--ai-color);
+            color: white;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-ai:disabled { background-color: #c7c7cc; cursor: not-allowed; }
+
+        .btn-sub {
+            background-color: #f2f2f7;
+            color: var(--text-main);
+            font-size: 12px;
+            padding: 8px 6px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            align-items: center;
+        }
+
+        .btn-danger {
+            background-color: var(--danger-color);
+            color: white;
+            padding: 5px 10px;
+            font-size: 11.5px;
+            width: auto;
+        }
+
+        .btn-text-danger {
+            border: none;
+            background: none;
+            color: var(--text-sub);
+            font-size: 11px;
+            text-decoration: underline;
+            cursor: pointer;
+            padding: 4px 0 0 0;
+            width: 100%;
+            text-align: center;
+        }
+        .btn-text-danger:hover { color: var(--danger-color); }
+
+        .demo-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        /* ==========================================================
+           AIアシスタントカード
+           ========================================================== */
+        .ai-title {
+            font-size: 15px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: var(--ai-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .ai-input {
+            width: 100%;
+            padding: 10px;
+            font-size: 14px;
+            border: 1px solid #c7c7cc;
+            border-radius: 8px;
+            outline: none;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+            resize: vertical;
+            font-family: inherit;
+        }
+        .ai-input:focus { border-color: var(--ai-color); }
+
+        .api-key-input {
+            width: 100%;
+            padding: 6px 10px;
+            font-size: 12px;
+            border: 1px solid #e5e5ea;
+            border-radius: 6px;
+            outline: none;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+            background-color: #f8f8f8;
+        }
+
+        .ai-log {
+            background-color: #1c1c1e;
+            color: #34c759;
+            font-family: "SFMono-Regular", Menlo, monospace;
+            font-size: 11px;
+            padding: 8px;
+            border-radius: 6px;
+            margin-top: 8px;
+            max-height: 90px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        .dot-spinner {
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.4);
+            border-top-color: #fff;
+            animation: spin 0.7s linear infinite;
+            display: inline-block;
+        }
+
+        /* ==========================================================
+           トースト通知
+           ========================================================== */
+        .toast-container {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+            pointer-events: none;
+        }
+        .toast {
+            background-color: rgba(28,28,30,0.92);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 10px 18px;
+            border-radius: 20px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+            animation: toastIn 0.25s ease;
+            max-width: 88vw;
+        }
+        .toast.success { background-color: rgba(52,199,89,0.95); }
+        .toast.error { background-color: rgba(255,59,48,0.95); }
+        @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .toast.fade-out { animation: toastOut 0.3s ease forwards; }
+        @keyframes toastOut { to { opacity: 0; transform: translateY(-6px); } }
+
+        @media (max-width: 850px) {
+            main { flex-direction: column; }
+            .left-panel-ggb, .right-panel-controls { width: 100%; max-width: none; flex: auto; }
+            .right-panel-controls { min-width: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="app-title">📐 関数・図形アプリ(demo)</div>
+        <div class="app-subtitle">（Gemini AI対応）</div>
+    </header>
+
+    <main>
+        <!-- 左側：画面いっぱいのGeoGebra -->
+        <div class="left-panel-ggb">
+            <div class="ggb-card">
+                <div id="ggbLoading" class="ggb-loading">
+                    <div class="spinner"></div>
+                    <span>GeoGebraを読み込み中…</span>
+                </div>
+                <div id="ggb-element"></div>
+            </div>
+            <div class="canvas-hint" id="canvasHint">スライダーを動かして、グラフの形の変化を観察しよう。</div>
+        </div>
+
+        <!-- 右側：コントロールパネル -->
+        <div class="right-panel-controls">
+
+            <!-- 大モードタブ -->
+            <div class="tab-bar" id="tabBar" role="tablist">
+                <button class="tab-btn active" data-tab="function" onclick="switchTab('function', this)">
+                    <span class="tab-icon">📈</span><span class="tab-label">関数のグラフ</span>
+                </button>
+                <button class="tab-btn" data-tab="incdec" onclick="switchTab('incdec', this)">
+                    <span class="tab-icon">↕️</span><span class="tab-label">増減さがし</span>
+                </button>
+                <button class="tab-btn" data-tab="shapes" onclick="switchTab('shapes', this)">
+                    <span class="tab-icon">🔷</span><span class="tab-label">図形と面積</span>
+                </button>
+            </div>
+
+            <!-- ============== パネル1: 関数のグラフ ============== -->
+            <div class="tab-panel visible" id="panel-function">
+                <div class="control-card">
+                    <div class="segment-control" id="modeSelector">
+                        <button class="segment-btn active" onclick="switchMode('linear', this)">一次関数</button>
+                        <button class="segment-btn" onclick="switchMode('prop', this)">比例</button>
+                        <button class="segment-btn" onclick="switchMode('quad', this)">二次関数</button>
+                    </div>
+                    <div class="panel-desc">スライダーを動かして、式とグラフの形の関係を調べよう。</div>
+                    <div class="formula-display" id="formulaText">y = x</div>
+                    <div class="slider-container" id="sliderContainer"></div>
+                </div>
+            </div>
+
+            <!-- ============== パネル2: 増減さがし ============== -->
+            <div class="tab-panel" id="panel-incdec">
+                <div class="control-card">
+                    <div class="panel-desc">点A・B・Cをグラフ上で直接ドラッグしてみよう。線分が<b style="color:var(--danger-color)">赤なら増加</b>、<b style="color:var(--primary-color)">青なら減少</b>を表すよ。</div>
+
+                    <div class="incdec-preset-row" id="incdecPresetRow"></div>
+
+                    <div style="height: 12px;"></div>
+
+                    <div class="trend-cards">
+                        <div class="trend-card" id="cardAB">
+                            <div class="trend-card-top">
+                                <span class="trend-card-title">区間 A → B</span>
+                                <span class="trend-badge flat">－</span>
+                            </div>
+                            <div class="trend-card-bottom">
+                                <span class="slope-val">0.00</span>
+                                <span class="range-val">x: - → -</span>
+                            </div>
+                        </div>
+                        <div class="trend-card" id="cardBC">
+                            <div class="trend-card-top">
+                                <span class="trend-card-title">区間 B → C</span>
+                                <span class="trend-badge flat">－</span>
+                            </div>
+                            <div class="trend-card-bottom">
+                                <span class="slope-val">0.00</span>
+                                <span class="range-val">x: - → -</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="height: 10px;"></div>
+                    <button class="btn btn-solid-incdec" onclick="resetIncDecPointsBtn()">🔄 点を初期位置に戻す</button>
+                </div>
+            </div>
+
+            <!-- ============== パネル3: 図形と面積 ============== -->
+            <div class="tab-panel" id="panel-shapes">
+                <div class="control-card">
+                    <div class="panel-desc">図形を追加して面積を比べよう。同じ「サイズ」でも、図形の種類によって面積は変わるよ！</div>
+
+                    <div class="shape-type-grid" id="shapeTypeGrid">
+                        <button class="shape-type-btn active" data-type="square" onclick="selectShapeType('square', this)">
+                            <span class="shape-icon">⬛</span><span class="shape-label">四角形</span>
+                        </button>
+                        <button class="shape-type-btn" data-type="triangle" onclick="selectShapeType('triangle', this)">
+                            <span class="shape-icon">🔺</span><span class="shape-label">三角形</span>
+                        </button>
+                        <button class="shape-type-btn" data-type="circle" onclick="selectShapeType('circle', this)">
+                            <span class="shape-icon">⚪</span><span class="shape-label">円</span>
+                        </button>
+                        <button class="shape-type-btn" data-type="star" onclick="selectShapeType('star', this)">
+                            <span class="shape-icon">⭐</span><span class="shape-label">星形</span>
+                        </button>
+                    </div>
+
+                    <div style="height: 12px;"></div>
+
+                    <div class="slider-row">
+                        <span class="slider-label">サイズ</span>
+                        <input type="range" id="shapeSizeSlider" min="0.8" max="4" step="0.1" value="2.2">
+                        <span class="slider-value" id="shapeSizeVal">2.2</span>
+                    </div>
+
+                    <div style="height: 12px;"></div>
+
+                    <div class="color-swatch-row" id="colorSwatchRow"></div>
+
+                    <div style="height: 14px;"></div>
+                    <button class="btn btn-solid-shapes" onclick="addShape()">＋ 図形を追加</button>
+                </div>
+
+                <div class="control-card">
+                    <div class="ai-title" style="color: var(--shapes-accent);">
+                        <span>📊 面積くらべ</span>
+                        <button class="btn btn-danger" onclick="clearAllShapes()">全消去</button>
+                    </div>
+                    <div class="shape-list" id="shapeList"></div>
+                </div>
+            </div>
+
+            <!-- ============== AIアシスタント（常時表示） ============== -->
+            <div class="control-card">
+                <div class="ai-title">
+                    <span>✨ Gemini アシスタント</span>
+                    <button class="btn btn-danger" onclick="resetCurrentTab()">リセット</button>
+                </div>
+
+                <input type="password" id="apiKey" class="api-key-input" placeholder="Gemini APIキー (AIza...) ※お試しの場合は不要">
+
+                <textarea id="aiPrompt" class="ai-input" rows="3" placeholder="作りたい図形やアニメーションを言葉で入力&#10;例: 星形の図形を3つ、色違いで並べて面積を比べたい"></textarea>
+
+                <button id="aiBtn" class="btn btn-ai" onclick="generateWithAI()">
+                    <span>✨ Geminiに作ってもらう</span>
+                </button>
+
+                <div style="font-size: 11px; color: var(--text-sub); margin: 6px 0 4px 0;">
+                    💡 APIキー不要のお試し体験：
+                </div>
+                <div class="demo-grid">
+                    <button class="btn btn-sub" onclick="runSimulation('circle_anim')">
+                        <span>⚪▶️</span><span>円を回る点</span>
+                    </button>
+                    <button class="btn btn-sub" onclick="runSimulation('bounce')">
+                        <span>🏀▶️</span><span>バウンドボール</span>
+                    </button>
+                    <button class="btn btn-sub" onclick="runSimulation('shapes_demo')">
+                        <span>🔷▶️</span><span>図形の面積くらべ</span>
+                    </button>
+                    <button class="btn btn-sub" onclick="runSimulation('incdec_demo')">
+                        <span>↕️▶️</span><span>3次関数の増減</span>
+                    </button>
+                </div>
+
+                <div id="aiLog" class="ai-log">待機中: Geminiの生成ログがここに表示されます。</div>
+
+                <button class="btn-text-danger" onclick="fullReset()">すべての図形とグラフを消去してやり直す</button>
+            </div>
+        </div>
+    </main>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        /* =========================================================
+           0. 共通ユーティリティ
+           ========================================================= */
+        function showToast(message, type) {
+            const container = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            el.className = 'toast' + (type ? (' ' + type) : '');
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.classList.add('fade-out');
+                setTimeout(() => el.remove(), 320);
+            }, 2400);
+        }
+
+        function hexToRgb(hex) {
+            const v = hex.replace('#', '');
+            return [parseInt(v.substring(0, 2), 16), parseInt(v.substring(2, 4), 16), parseInt(v.substring(4, 6), 16)];
+        }
+
+        function safeEval(cmd) {
+            try { ggbApplet.evalCommand(cmd); return true; } catch (e) { console.error('GGB error:', cmd, e); return false; }
+        }
+        function safeCall(fn) {
+            try { return fn(); } catch (e) { console.error('GGB call error:', e); return null; }
+        }
+
+        /* =========================================================
+           1. 関数のグラフ モード（一次関数・比例・二次関数）
+           ========================================================= */
+        const TEACHING_MODES = {
+            linear: {
+                name: "一次関数",
+                formula: (a, b) => `f(x) = ${a}*x + ${b}`,
+                display: (a, b) => {
+                    let aStr = a === 1 ? "" : a === -1 ? "-" : a;
+                    let bStr = b === 0 ? "" : b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`;
+                    if (a === 0) return `y = ${b}`;
+                    return `y = ${aStr}x${bStr}`;
+                },
+                sliders: [
+                    { id: "paramA", label: "a (傾き)", min: -5, max: 5, step: 0.5, val: 1 },
+                    { id: "paramB", label: "b (切片)", min: -5, max: 5, step: 1, val: 2 }
+                ]
+            },
+            prop: {
+                name: "比例",
+                formula: (a) => `f(x) = ${a}*x`,
+                display: (a) => {
+                    let aStr = a === 1 ? "" : a === -1 ? "-" : a;
+                    return a === 0 ? "y = 0" : `y = ${aStr}x`;
+                },
+                sliders: [
+                    { id: "paramA", label: "a (比例定数)", min: -5, max: 5, step: 0.5, val: 2 }
+                ]
+            },
+            quad: {
+                name: "二次関数",
+                formula: (a) => `f(x) = ${a}*x^2`,
+                display: (a) => {
+                    let aStr = a === 1 ? "" : a === -1 ? "-" : a;
+                    return a === 0 ? "y = 0" : `y = ${aStr}x²`;
+                },
+                sliders: [
+                    { id: "paramA", label: "a (開き具合)", min: -3, max: 3, step: 0.25, val: 1 }
+                ]
+            }
+        };
+
+        let currentMode = 'linear';
+
+        function switchMode(modeKey, btnEl) {
+            currentMode = modeKey;
+            document.querySelectorAll('#modeSelector .segment-btn').forEach(b => b.classList.remove('active'));
+            btnEl.classList.add('active');
+            renderSliders();
+            if (ggbReady) initGraph();
+        }
+
+        function renderSliders() {
+            const container = document.getElementById('sliderContainer');
+            container.innerHTML = "";
+            const modeData = TEACHING_MODES[currentMode];
+            modeData.sliders.forEach(s => {
+                const row = document.createElement('div');
+                row.className = 'slider-row';
+                row.innerHTML = `
+                    <span class="slider-label">${s.label}</span>
+                    <input type="range" id="${s.id}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.val}">
+                    <span class="slider-value" id="val_${s.id}">${s.val}</span>
+                `;
+                container.appendChild(row);
+                row.querySelector('input').addEventListener('input', updateGraph);
+            });
+        }
+
+        function initGraph() {
+            updateGraph();
+            safeCall(() => ggbApplet.setColor('f', 0, 122, 255));
+            safeCall(() => ggbApplet.setLineThickness('f', 5));
+        }
+
+        function updateGraph() {
+            const modeData = TEACHING_MODES[currentMode];
+            const values = modeData.sliders.map(s => {
+                const input = document.getElementById(s.id);
+                const valSpan = document.getElementById(`val_${s.id}`);
+                valSpan.textContent = input.value;
+                return parseFloat(input.value);
+            });
+            document.getElementById('formulaText').textContent = modeData.display(...values);
+            if (ggbReady) safeEval(modeData.formula(...values));
+        }
+
+        /* =========================================================
+           2. 増減さがし モード（3点の変化の割合）
+           ========================================================= */
+        const INC_DEC_PRESETS = {
+            quadUp:   { key: 'quadUp',   label: '下に凸  y = 0.4x² − 2', formula: '0.4x^2 - 2',      init: [-3, 0, 3] },
+            quadDown: { key: 'quadDown', label: '上に凸  y = −0.4x² + 3', formula: '-0.4x^2 + 3',     init: [-3, 0, 3] },
+            cubic:    { key: 'cubic',    label: '三次関数  y = 0.15x³ − 1.2x', formula: '0.15x^3 - 1.2x', init: [-3, 0, 3] }
+        };
+        const INC_DEC_OBJS = ['g', 'A', 'B', 'C', 'segAB_up', 'segAB_dn', 'segBC_up', 'segBC_dn'];
+
+        let currentIncDecPreset = 'quadUp';
+        let incDecCreated = false;
+        let incDecInterval = null;
+
+        function renderIncDecPresets() {
+            const row = document.getElementById('incdecPresetRow');
+            row.innerHTML = "";
+            Object.values(INC_DEC_PRESETS).forEach(p => {
+                const btn = document.createElement('button');
+                btn.className = 'incdec-preset-btn' + (p.key === currentIncDecPreset ? ' active' : '');
+                btn.textContent = p.label;
+                btn.onclick = () => selectIncDecPreset(p.key, btn);
+                row.appendChild(btn);
+            });
+        }
+
+        function selectIncDecPreset(key, btnEl) {
+            document.querySelectorAll('.incdec-preset-btn').forEach(b => b.classList.remove('active'));
+            if (btnEl) btnEl.classList.add('active');
+            currentIncDecPreset = key;
+            if (ggbReady && currentTab === 'incdec') initIncDecMode(key);
+        }
+
+        function initIncDecMode(presetKey) {
+            currentIncDecPreset = presetKey;
+            const preset = INC_DEC_PRESETS[presetKey];
+
+            safeEval(`g(x) = ${preset.formula}`);
+            safeCall(() => ggbApplet.setColor('g', 100, 100, 110));
+            safeCall(() => ggbApplet.setLineThickness('g', 4));
+
+            if (!incDecCreated) {
+                safeEval('sA = Slider(-8,8,0.1)');
+                safeEval('sB = Slider(-8,8,0.1)');
+                safeEval('sC = Slider(-8,8,0.1)');
+                ['sA', 'sB', 'sC'].forEach(n => safeCall(() => ggbApplet.setVisible(n, false)));
+
+                safeEval('A = (sA, g(sA))');
+                safeEval('B = (sB, g(sB))');
+                safeEval('C = (sC, g(sC))');
+                ['A', 'B', 'C'].forEach(n => {
+                    safeCall(() => ggbApplet.setPointSize(n, 6));
+                    safeCall(() => ggbApplet.setColor(n, 28, 28, 30));
+                    safeCall(() => ggbApplet.setLabelVisible(n, true));
+                });
+
+                safeEval('segAB_up = Segment(A,B)');
+                safeEval('segAB_dn = Segment(A,B)');
+                safeEval('segBC_up = Segment(B,C)');
+                safeEval('segBC_dn = Segment(B,C)');
+                safeEval('slopeAB = Slope(segAB_up)');
+                safeEval('slopeBC = Slope(segBC_up)');
+
+                safeCall(() => ggbApplet.setColor('segAB_up', 255, 59, 48));
+                safeCall(() => ggbApplet.setColor('segAB_dn', 0, 122, 255));
+                safeCall(() => ggbApplet.setColor('segBC_up', 255, 59, 48));
+                safeCall(() => ggbApplet.setColor('segBC_dn', 0, 122, 255));
+                ['segAB_up', 'segAB_dn', 'segBC_up', 'segBC_dn'].forEach(n => safeCall(() => ggbApplet.setLineThickness(n, 5)));
+
+                safeEval('SetConditionToShowObject(segAB_up, slopeAB>=0)');
+                safeEval('SetConditionToShowObject(segAB_dn, slopeAB<0)');
+                safeEval('SetConditionToShowObject(segBC_up, slopeBC>=0)');
+                safeEval('SetConditionToShowObject(segBC_dn, slopeBC<0)');
+
+                incDecCreated = true;
+            }
+
+            resetIncDecPoints(preset.init);
+            setGroupVisible(INC_DEC_OBJS, true);
+        }
+
+        function resetIncDecPoints(init) {
+            safeEval(`SetValue(sA, ${init[0]})`);
+            safeEval(`SetValue(sB, ${init[1]})`);
+            safeEval(`SetValue(sC, ${init[2]})`);
+        }
+
+        function resetIncDecPointsBtn() {
+            resetIncDecPoints(INC_DEC_PRESETS[currentIncDecPreset].init);
+            showToast('点を初期位置に戻しました', 'info');
+        }
+
+        function setGroupVisible(names, visible) {
+            names.forEach(n => safeCall(() => ggbApplet.setVisible(n, visible)));
+        }
+
+        function refreshIncDecDisplay() {
+            if (!ggbReady) return;
+            const slopeAB = safeCall(() => ggbApplet.getValue('slopeAB'));
+            const slopeBC = safeCall(() => ggbApplet.getValue('slopeBC'));
+            const ax = safeCall(() => ggbApplet.getValue('sA'));
+            const bx = safeCall(() => ggbApplet.getValue('sB'));
+            const cx = safeCall(() => ggbApplet.getValue('sC'));
+            if (slopeAB === null || slopeBC === null) return;
+            updateIncDecCard('AB', slopeAB, ax, bx);
+            updateIncDecCard('BC', slopeBC, bx, cx);
+        }
+
+        function updateIncDecCard(pairKey, slope, x1, x2) {
+            const card = document.getElementById(`card${pairKey}`);
+            if (!card) return;
+            const badge = card.querySelector('.trend-badge');
+            const slopeVal = card.querySelector('.slope-val');
+            const rangeVal = card.querySelector('.range-val');
+            slopeVal.textContent = slope.toFixed(2);
+            if (x1 !== null && x2 !== null) {
+                rangeVal.textContent = `x: ${Math.min(x1, x2).toFixed(1)} → ${Math.max(x1, x2).toFixed(1)}`;
+            }
+            if (Math.abs(slope) < 0.02) {
+                badge.textContent = '→ 変化なし';
+                badge.className = 'trend-badge flat';
+            } else if (slope > 0) {
+                badge.textContent = '↗ 増加';
+                badge.className = 'trend-badge up';
+            } else {
+                badge.textContent = '↘ 減少';
+                badge.className = 'trend-badge down';
+            }
+        }
+
+        /* =========================================================
+           3. 図形と面積 モード
+           ========================================================= */
+        const SHAPE_COLORS = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#007aff', '#af52de'];
+        const SHAPE_LABELS = { square: '四角形', triangle: '三角形', circle: '円', star: '星形', polygon: '多角形' };
+
+        let selectedShapeType = 'square';
+        let selectedShapeColor = SHAPE_COLORS[1];
+        let shapes = [];
+        let shapeCounter = 1;
+        let shapePlacementIndex = 0;
+        let shapesInterval = null;
+
+        function renderColorSwatches() {
+            const row = document.getElementById('colorSwatchRow');
+            row.innerHTML = "";
+            SHAPE_COLORS.forEach(hex => {
+                const btn = document.createElement('button');
+                btn.className = 'color-swatch' + (hex === selectedShapeColor ? ' active' : '');
+                btn.style.backgroundColor = hex;
+                btn.setAttribute('aria-label', hex);
+                btn.onclick = () => selectShapeColor(hex, btn);
+                row.appendChild(btn);
+            });
+        }
+
+        function selectShapeType(type, btnEl) {
+            selectedShapeType = type;
+            document.querySelectorAll('.shape-type-btn').forEach(b => b.classList.remove('active'));
+            btnEl.classList.add('active');
+        }
+
+        function selectShapeColor(hex, btnEl) {
+            selectedShapeColor = hex;
+            document.querySelectorAll('.color-swatch').forEach(b => b.classList.remove('active'));
+            btnEl.classList.add('active');
+        }
+
+        function nextShapePosition() {
+            const cols = 4;
+            const col = shapePlacementIndex % cols;
+            const row = Math.floor(shapePlacementIndex / cols) % 3;
+            shapePlacementIndex++;
+            return { x: -6 + col * 4, y: 4 - row * 4 };
+        }
+
+        function buildShapeCommands(name, type, cx, cy, size, colorHex) {
+            const [r, g, b] = hexToRgb(colorHex);
+            const cmds = [];
+
+            if (type === 'circle') {
+                // 円の作成
+                cmds.push(`${name} = Circle((${cx},${cy}), ${(size / 2).toFixed(3)})`);
+            } else {
+                // 多角形（四角形、三角形、星形など）の座標計算
+                let coords = [];
+                if (type === 'square') {
+                    const h = size / 2;
+                    coords = [[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]];
+                } else if (type === 'triangle') {
+                    const rad = size * 0.62;
+                    coords = [0, 1, 2].map(i => {
+                        const ang = -Math.PI / 2 + i * (2 * Math.PI / 3);
+                        return [cx + rad * Math.cos(ang), cy + rad * Math.sin(ang)];
+                    });
+                } else if (type === 'star') {
+                    const outerR = size * 0.62, innerR = outerR * 0.42;
+                    for (let i = 0; i < 10; i++) {
+                        const rr = i % 2 === 0 ? outerR : innerR;
+                        const ang = -Math.PI / 2 + i * (Math.PI / 5);
+                        coords.push([cx + rr * Math.cos(ang), cy + rr * Math.sin(ang)]);
+                    }
+                }
+
+                // ★修正ポイント1: リスト変数を経由せず、直接座標を繋いでPolygonを作る
+                const coordStr = coords.map(p => `(${p[0].toFixed(3)},${p[1].toFixed(3)})`).join(', ');
+                cmds.push(`${name} = Polygon(${coordStr})`);
+            }
+
+            // 色と塗りつぶし、線の設定
+            cmds.push(`SetColor(${name}, ${r}, ${g}, ${b})`);
+            cmds.push(`SetFilling(${name}, 0.55)`);
+            cmds.push(`SetLineThickness(${name}, 3)`);
+
+            // 面積を計算して変数に保存
+            cmds.push(`areaOf_${name} = Area(${name})`);
+            return cmds;
+        }
+
+        function addShape() {
+            if (!ggbReady) { showToast('GeoGebraの準備中です…', 'error'); return; }
+            const size = parseFloat(document.getElementById('shapeSizeSlider').value);
+            const pos = nextShapePosition();
+            const name = `shp${shapeCounter++}`;
+            const cmds = buildShapeCommands(name, selectedShapeType, pos.x, pos.y, size, selectedShapeColor);
+            cmds.forEach(safeEval);
+
+            // 確実に画面に表示させる
+            safeCall(() => ggbApplet.setVisible(name, currentTab === 'shapes'));
+
+            shapes.push({ name, type: selectedShapeType, colorHex: selectedShapeColor, areaVarName: `areaOf_${name}` });
+            renderShapeList();
+            showToast(`${SHAPE_LABELS[selectedShapeType]}を追加しました`, 'success');
+        }
+
+        function addShapeAuto(type, size, colorHex) {
+            const pos = nextShapePosition();
+            const name = `shp${shapeCounter++}`;
+            const cmds = buildShapeCommands(name, type, pos.x, pos.y, size, colorHex);
+            cmds.forEach(safeEval);
+
+            // ★修正ポイント2: お試しボタン(自動追加)でも確実に画面に表示させる
+            safeCall(() => ggbApplet.setVisible(name, true));
+
+            shapes.push({ name, type, colorHex, areaVarName: `areaOf_${name}` });
+        }
+
+        function deleteShape(name) {
+            const idx = shapes.findIndex(s => s.name === name);
+            if (idx === -1) return;
+            const s = shapes[idx];
+            safeCall(() => ggbApplet.deleteObject(s.name));
+            safeCall(() => ggbApplet.deleteObject(s.areaVarName));
+            safeCall(() => ggbApplet.deleteObject('pts_' + s.name));
+            shapes.splice(idx, 1);
+            renderShapeList();
+        }
+
+        function clearAllShapes() {
+            shapes.forEach(s => {
+                safeCall(() => ggbApplet.deleteObject(s.name));
+                safeCall(() => ggbApplet.deleteObject(s.areaVarName));
+                safeCall(() => ggbApplet.deleteObject('pts_' + s.name));
+            });
+            shapes = [];
+            renderShapeList();
+        }
+
+        function renderShapeList() {
+            const listEl = document.getElementById('shapeList');
+            if (!listEl) return;
+            if (shapes.length === 0) {
+                listEl.innerHTML = '<div class="empty-hint">まだ図形がありません。上のボタンから好きな図形を追加してみよう！</div>';
+                return;
+            }
+            const withAreas = shapes.map(s => {
+                const area = ggbReady ? safeCall(() => ggbApplet.getValue(s.areaVarName)) : 0;
+                return Object.assign({}, s, { area: (area || 0) });
+            });
+            const maxArea = Math.max(...withAreas.map(s => s.area), 0.0001);
+            listEl.innerHTML = withAreas.map(s => `
+                <div class="shape-row">
+                    <span class="shape-swatch" style="background:${s.colorHex}"></span>
+                    <span class="shape-type">${SHAPE_LABELS[s.type] || '図形'}</span>
+                    <div class="shape-bar-track"><div class="shape-bar-fill" style="width:${Math.max(2, (s.area / maxArea * 100)).toFixed(1)}%; background:${s.colorHex}"></div></div>
+                    <span class="shape-area-val">${s.area.toFixed(2)}</span>
+                    <button class="shape-del-btn" onclick="deleteShape('${s.name}')" aria-label="削除">✕</button>
+                </div>
+            `).join('');
+        }
+
+        function scanForNewShapes() {
+            if (!ggbReady) return;
+            const allNames = safeCall(() => ggbApplet.getAllObjectNames()) || [];
+            const known = new Set(shapes.map(s => s.name));
+            allNames.forEach(n => {
+                if (known.has(n) || n.startsWith('areaOf_') || n.startsWith('pts_')) return;
+                const type = safeCall(() => ggbApplet.getObjectType(n));
+                if (type === 'polygon' || type === 'circle' || type === 'conic' || type === 'ellipse') {
+                    const areaVar = `areaOf_${n}`;
+                    safeEval(`${areaVar} = Area(${n})`);
+                    let colorHex = '#8e8e93';
+                    const c = safeCall(() => ggbApplet.getColor(n));
+                    if (c) colorHex = c.startsWith('#') ? c : ('#' + c);
+                    shapes.push({ name: n, type: type === 'polygon' ? 'polygon' : 'circle', colorHex, areaVarName: areaVar });
+                }
+            });
+        }
+
+        /* =========================================================
+           4. 大モードタブの切り替え
+           ========================================================= */
+        let currentTab = 'function';
+
+        const CANVAS_HINTS = {
+            function: 'スライダーを動かして、グラフの形の変化を観察しよう。',
+            incdec: '点A・B・Cをドラッグしてみよう。線分の色で増加・減少がわかるよ。',
+            shapes: '図形を追加して、下のバーで面積の大きさを比べてみよう。'
+        };
+
+        function switchTab(tab, btnEl) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btnEl.classList.add('active');
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('visible'));
+            document.getElementById(`panel-${tab}`).classList.add('visible');
+            document.getElementById('canvasHint').textContent = CANVAS_HINTS[tab];
+
+            if (incDecInterval) { clearInterval(incDecInterval); incDecInterval = null; }
+            if (shapesInterval) { clearInterval(shapesInterval); shapesInterval = null; }
+
+            if (!ggbReady) return;
+
+            safeCall(() => ggbApplet.setVisible('f', tab === 'function'));
+            setGroupVisible(INC_DEC_OBJS, tab === 'incdec');
+            shapes.forEach(s => {
+                safeCall(() => ggbApplet.setVisible(s.name, tab === 'shapes'));
+                safeCall(() => ggbApplet.setVisible('pts_' + s.name, tab === 'shapes'));
+            });
+
+            if (tab === 'function') {
+                initGraph();
+            } else if (tab === 'incdec') {
+                initIncDecMode(currentIncDecPreset);
+                incDecInterval = setInterval(refreshIncDecDisplay, 200);
+            } else if (tab === 'shapes') {
+                renderShapeList();
+                shapesInterval = setInterval(renderShapeList, 700);
+            }
+        }
+
+        function switchToTabProgrammatically(tab) {
+            const btn = document.querySelector(`.tab-btn[data-tab="${tab}"]`);
+            if (btn) switchTab(tab, btn);
+        }
+
+        function resetCurrentTab() {
+            if (!ggbReady) return;
+            if (currentTab === 'function') {
+                initGraph();
+            } else if (currentTab === 'incdec') {
+                resetIncDecPoints(INC_DEC_PRESETS[currentIncDecPreset].init);
+            } else if (currentTab === 'shapes') {
+                clearAllShapes();
+            }
+            document.getElementById('aiLog').textContent = "待機中: リセットされました。";
+            showToast('リセットしました', 'info');
+        }
+
+        function fullReset() {
+            if (!ggbReady) return;
+            if (!confirm('すべての図形・グラフを消去して最初からやり直しますか？')) return;
+            safeCall(() => ggbApplet.reset());
+            incDecCreated = false;
+            shapes = [];
+            shapeCounter = 1;
+            shapePlacementIndex = 0;
+            initGraph();
+            renderShapeList();
+            if (currentTab === 'incdec') initIncDecMode(currentIncDecPreset);
+            document.getElementById('aiLog').textContent = "待機中: すべて初期化しました。";
+            showToast('すべて初期化しました', 'info');
+        }
+
+        /* =========================================================
+           5. GeoGebraアプレットの初期化
+           ========================================================= */
+        let ggbReady = false;
+
+        function getGgbWidth() {
+            return window.innerWidth > 850 ? Math.floor(window.innerWidth * 0.76 - 30) : Math.floor(window.innerWidth * 0.94);
+        }
+        function getGgbHeight() {
+            return Math.floor(window.innerHeight * 0.78);
+        }
+
+        const ggbParams = {
+            "appName": "graphing",
+            "width": getGgbWidth(),
+            "height": getGgbHeight(),
+            "showToolBar": false,
+            "showAlgebraInput": false,
+            "showMenuBar": false,
+            "enableShiftDragZoom": true,
+            "appletOnLoad": () => {
+                ggbReady = true;
+                const loading = document.getElementById('ggbLoading');
+                if (loading) loading.classList.add('hidden');
+                initGraph();
+            }
+        };
+
+        const applet = new GGBApplet(ggbParams, true);
+        window.addEventListener("load", () => applet.inject('ggb-element'));
+
+        window.addEventListener("resize", () => {
+            if (ggbReady && ggbApplet.setSize) {
+                ggbApplet.setSize(getGgbWidth(), getGgbHeight());
+            }
+        });
+
+        /* =========================================================
+           6. AIコマンド実行 & Gemini API連携
+           ========================================================= */
+        function executeCommands(commandText) {
+            if (!ggbReady) return;
+            const logEl = document.getElementById('aiLog');
+            logEl.textContent = "実行中のコマンド:\n";
+
+            const lines = commandText.split('\n');
+            lines.forEach(line => {
+                const cmd = line.replace(/```[a-z]*/g, '').replace(/```/g, '').trim();
+                if (cmd !== "" && !cmd.startsWith('#') && !cmd.startsWith('//')) {
+                    if (safeEval(cmd)) {
+                        logEl.textContent += `> ${cmd}\n`;
+                    } else {
+                        logEl.textContent += `エラー: ${cmd}\n`;
+                    }
+                }
+            });
+
+            scanForNewShapes();
+            if (currentTab === 'shapes') renderShapeList();
+        }
+
+        const AI_SYSTEM_PROMPT = `
+あなたは中学生向け数学アプリのGeoGebra専門家です。
+ユーザーの要望に合わせて、GeoGebra(英語コマンド)で実行可能なコマンドのみを改行区切りで出力してください。
+解説、挨拶、マークダウンのコードブロック(\`\`\`など)は一切不要です。純粋なコマンド文字だけを返してください。
+
+【色の指定ルール】
+色は必ず SetColor(オブジェクト名, 赤, 緑, 青) の数値形式(0〜255)で指定してください。
+例: SetColor(A, 255, 59, 48)
+
+【図形を作るとき】
+・多角形は座標リストを使って作成します: pts1 = {(0,0),(2,0),(2,2),(0,2)} → shapeA = Polygon(pts1)
+・円は Circle((中心x,中心y), 半径) で作成します
+・図形は SetFilling(オブジェクト名, 0.5) で塗りつぶすと見やすくなります
+・面積を求めるときは areaOf1 = Area(shapeA) のように専用の変数を作ってください（Area()は多角形にも円にも使えます）
+・複数の図形を並べて面積を比べたいときは、図形ごとに離れた位置に配置してください
+
+【関数のグラフ上を動く点を作るとき】
+・スライダー sA = Slider(-8,8,0.1) を作り、SetVisibleInView(sA,1,false) で非表示にします
+・点は A = (sA, f(sA)) のように定義すると、グラフ上をドラッグして動かせる点になります
+・2点間の変化の割合（傾き）は slopeAB = Slope(Segment(A,B)) で求められます
+
+【アニメーション作成のルール】
+・アニメーションさせる場合、必ずスライダーを作ります (例: t = Slider(0, 6.28, 0.05))
+・StartAnimation(t) または StartAnimation() コマンドを最後に必ず含めて自動再生させてください
+・図形や点が見えやすいよう、色や大きさも設定してください (例: SetPointSize(A, 6))
+`;
+
+        async function generateWithAI() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const userPrompt = document.getElementById('aiPrompt').value.trim();
+            const logEl = document.getElementById('aiLog');
+            const aiBtn = document.getElementById('aiBtn');
+
+            if (!userPrompt) {
+                showToast('作りたい図形やアニメーションを言葉で入力してください', 'error');
+                return;
+            }
+
+            if (!apiKey) {
+                showToast('APIキーが未入力のため、お試しシミュレーションを実行します', 'info');
+                runSimulation('circle_anim');
+                return;
+            }
+
+            aiBtn.disabled = true;
+            aiBtn.innerHTML = '<span class="dot-spinner"></span><span>Geminiが考え中…</span>';
+            logEl.textContent = "Google Geminiと通信中… しばらくお待ちください。";
+
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+                const response = await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        systemInstruction: { parts: [{ text: AI_SYSTEM_PROMPT }] },
+                        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+                        generationConfig: { temperature: 0.3 }
+                    })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+
+                const generatedCommands = data.candidates[0].content.parts[0].text;
+                executeCommands(generatedCommands);
+                showToast('Geminiが図形を作成しました', 'success');
+
+            } catch (error) {
+                logEl.textContent = `通信エラー:\n${error.message}`;
+                showToast('Geminiとの通信でエラーが発生しました', 'error');
+            } finally {
+                aiBtn.disabled = false;
+                aiBtn.innerHTML = "<span>✨ Geminiに作ってもらう</span>";
+            }
+        }
+
+        function runSimulation(type) {
+            if (!ggbReady) { showToast('GeoGebraの準備中です…', 'error'); return; }
+            const logEl = document.getElementById('aiLog');
+
+            if (type === 'circle_anim') {
+                switchToTabProgrammatically('function');
+                executeCommands(`
+c = Circle((0, 0), 3)
+SetColor(c, 28, 28, 30)
+t = Slider(0, 6.28, 0.05)
+SetVisibleInView(t, 1, false)
+Pnt = (3*cos(t), 3*sin(t))
+SetColor(Pnt, 255, 59, 48)
+SetPointSize(Pnt, 7)
+SetLabelVisible(Pnt, true)
+StartAnimation(t)
+`);
+            } else if (type === 'bounce') {
+                switchToTabProgrammatically('function');
+                executeCommands(`
+h(x) = 0.5*x^2 - 3
+SetColor(h, 0, 122, 255)
+time = Slider(-4, 4, 0.1)
+SetVisibleInView(time, 1, false)
+Ball = (time, 0.5*time^2 - 3)
+SetColor(Ball, 52, 199, 89)
+SetPointSize(Ball, 8)
+StartAnimation(time)
+`);
+            } else if (type === 'shapes_demo') {
+                switchToTabProgrammatically('shapes');
+                clearAllShapes();
+                addShapeAuto('square', 2.4, '#ff9500');
+                addShapeAuto('triangle', 2.8, '#34c759');
+                addShapeAuto('circle', 2.4, '#007aff');
+                addShapeAuto('star', 3.0, '#af52de');
+                renderShapeList();
+                logEl.textContent = "実行中のコマンド:\n> 四角形・三角形・円・星形を配置し、面積を比較しました。";
+            } else if (type === 'incdec_demo') {
+                selectIncDecPreset('cubic', null);
+                switchToTabProgrammatically('incdec');
+                renderIncDecPresets();
+                logEl.textContent = "実行中のコマンド:\n> 三次関数 y = 0.15x³ - 1.2x 上の3点A,B,Cで増減を観察できます。";
+            }
+            showToast('サンプルを実行しました', 'success');
+        }
+
+        /* =========================================================
+           7. 初期化
+           ========================================================= */
+        renderSliders();
+        renderIncDecPresets();
+        renderColorSwatches();
+        renderShapeList();
+
+        document.getElementById('shapeSizeSlider').addEventListener('input', (e) => {
+            document.getElementById('shapeSizeVal').textContent = parseFloat(e.target.value).toFixed(1);
+        });
+    </script>
+</body>
+</html>
